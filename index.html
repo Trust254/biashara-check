@@ -41,6 +41,28 @@ h1{font-size:clamp(42px,7vw,76px);line-height:.96;margin:14px 0 20px;letter-spac
 .mini-remove{border:0;border-radius:8px;background:#fce8e8;color:#9b2828;font-size:20px;min-height:38px;cursor:pointer}
 @media(max-width:560px){.editable-budget-row{grid-template-columns:1fr minmax(110px,.7fr)}.editable-budget-row label{grid-column:1/-1}.editable-budget-row .mini-remove{grid-column:2;justify-self:end}.editable-expense-row{grid-template-columns:minmax(0,1fr) minmax(90px,.8fr) 32px}}
 
+
+/* Growth Hub visual refresh — presentation only */
+:root{--bg:#07140f;--panel:#10221a;--green:#20c878;--lime:#c7f36b;--text:#f6faf7;--muted:#a8b9ae;--ink:#112018;--line:#dfe8e1;--shadow:0 22px 65px rgba(7,35,20,.13)}
+body{background:radial-gradient(ellipse at 12% 0%,#e8f5e9 0,transparent 34%),#f6f8f5}
+.top{box-shadow:0 8px 28px rgba(0,0,0,.13);backdrop-filter:blur(14px)}
+.brand{letter-spacing:-.8px}
+.hero{background:radial-gradient(ellipse at 80% 12%,rgba(32,200,120,.2),transparent 34%),linear-gradient(135deg,#07140f,#10291d 65%,#143d29)}
+.hero-card{background:linear-gradient(145deg,rgba(24,58,40,.96),rgba(10,29,20,.98));border-color:rgba(199,243,107,.24)}
+.hero h1{max-width:780px}
+.btn{transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.04);box-shadow:0 9px 22px rgba(9,44,25,.16)}
+.step,.plan-card,.item-card,.insight-card,.source,.account,.supplier-card,.growth-plan{box-shadow:0 10px 30px rgba(20,50,35,.055);transition:transform .18s ease,box-shadow .18s ease}
+.step:hover,.plan-card:hover,.item-card:hover,.insight-card:hover,.source:hover{transform:translateY(-3px);box-shadow:0 16px 36px rgba(20,50,35,.10)}
+.checker{background:radial-gradient(ellipse at 95% 0%,rgba(32,200,120,.18),transparent 38%),linear-gradient(145deg,#07140f,#10291d);border:1px solid rgba(199,243,107,.16)}
+.result{box-shadow:0 16px 45px rgba(0,0,0,.08)}
+.growth-plan{border-radius:26px;border-color:#d7e6d9}
+.growth-heading span{background:#e5f8dc;color:#245d32}
+.growth-total{background:linear-gradient(100deg,#e9f8e8,#f8fbed);border-color:#cfe8cf}
+.advisor-launch{box-shadow:0 12px 35px rgba(0,0,0,.22)}
+input:focus,select:focus,textarea:focus{outline:2px solid rgba(32,200,120,.28);outline-offset:1px}
+@media(max-width:560px){.hero-card{border-radius:20px}.checker{border-radius:22px}.result{padding:17px}}
+
 </style>
 </head>
 <body>
