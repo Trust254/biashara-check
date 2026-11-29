@@ -33,6 +33,14 @@ h1{font-size:clamp(42px,7vw,76px);line-height:.96;margin:14px 0 20px;letter-spac
 .growth-profit-result{background:#f5f8f5;border:1px solid #dfe8e1;border-radius:14px;padding:14px;margin-top:12px;color:#53645a;font-size:13px;line-height:1.5}.profit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.profit-grid>div{background:#fff;border:1px solid #e0e9e2;border-radius:10px;padding:11px}.profit-grid small{display:block;color:#69796f}.profit-grid strong{display:block;font-size:17px;color:#176a3d;margin-top:4px}.growth-tips{padding-left:22px;color:#425349;line-height:1.6;font-size:14px}
 @media(max-width:560px){.profit-inputs,.profit-grid{grid-template-columns:1fr}.growth-plan{padding:15px}.growth-total{align-items:flex-start;flex-direction:column}.growth-total strong{text-align:left}}
 
+
+.editable-budget-list,.editable-expense-list{display:grid;gap:8px;margin:12px 0}
+.editable-budget-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(115px,.8fr) auto;gap:10px;align-items:center;padding:11px;border:1px solid #e2eae3;border-radius:11px;background:#fbfdfb}
+.editable-budget-row label{font-weight:750;font-size:13px;color:#253d2e}.editable-budget-row label small{display:block;font-weight:400;color:#738176;margin-top:3px}.editable-budget-row input,.editable-expense-row input{min-width:0;width:100%;padding:10px;border:1px solid #d5e1d7;border-radius:8px;background:white;color:#17271c}.budget-hint{display:none}
+.editable-expense-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(100px,.8fr) 34px;gap:8px;align-items:center}
+.mini-remove{border:0;border-radius:8px;background:#fce8e8;color:#9b2828;font-size:20px;min-height:38px;cursor:pointer}
+@media(max-width:560px){.editable-budget-row{grid-template-columns:1fr minmax(110px,.7fr)}.editable-budget-row label{grid-column:1/-1}.editable-budget-row .mini-remove{grid-column:2;justify-self:end}.editable-expense-row{grid-template-columns:minmax(0,1fr) minmax(90px,.8fr) 32px}}
+
 </style>
 </head>
 <body>
@@ -420,43 +428,68 @@ async function runCheck(){
 
 
 function renderGrowthBudget(p,name,money){
- const budgetRows=p.startupBudget||p.items||[];
+ const source=p.startupBudget||p.items||[];
  const exact=!!p.startupBudget;
- const rows=budgetRows.map(it=>{
-  const label=it[0],amount=exact?money(it[1]):it[1];
-  return `<div class="budget-line">${esc(label)}<b>${esc(amount)}</b></div>`;
+ const rows=source.map((it,i)=>{
+  const amount=exact?Number(it[1]||0):"";
+  const hint=exact?money(amount):String(it[1]||"Price to confirm");
+  return `<div class="editable-budget-row" data-budget-row><label>${esc(it[0])}<small>${esc(it[2]||"Confirm supplier and local price")}</small></label><input aria-label="Estimated cost for ${esc(it[0])}" type="number" min="0" step="1" data-budget-amount value="${amount}" placeholder="Enter KSh amount" oninput="updateStartupTotal()"><span class="budget-hint">${esc(hint)}</span></div>`;
  }).join("");
- const total=exact?money(p.startupBudget.reduce((sum,row)=>sum+Number(row[1]||0),0)):esc(p.range||"Confirm local quotations");
- const monthly=(p.monthlyExpenses||[]).map(row=>`<div class="budget-line">${esc(row[0])}<b>${money(row[1])}</b></div>`).join("");
+ const expenseSource=p.monthlyExpenses||[["Rent / workspace",0],["Transport / delivery",0],["Utilities / internet",0],["Stock replenishment / materials",0],["Marketing / data",0],["Wages / assistance",0],["Other / contingency",0]];
+ const expenses=expenseSource.map((it,i)=>`<div class="editable-expense-row" data-expense-row><input aria-label="Monthly expense name" value="${esc(it[0])}" oninput="updateMonthlyExpenseTotal()"><input aria-label="Monthly expense amount" type="number" min="0" step="1" data-expense-amount value="${Number(it[1]||0)}" placeholder="KSh" oninput="updateMonthlyExpenseTotal()"><button type="button" class="mini-remove" onclick="this.closest('[data-expense-row]').remove();updateMonthlyExpenseTotal()" aria-label="Remove expense">×</button></div>`).join("");
  const a=p.salesAssumptions||{};
  return `<section class="growth-plan">
-  <div class="growth-heading"><span>01 · START-UP BUDGET</span><h3>What it may cost to open</h3><p>Itemized planning figures in Kenyan shillings. Confirm current prices, quality, permits and delivery before paying.</p></div>
-  <div class="budget-list">${rows}</div>
-  <div class="growth-total"><span>${exact?"TOTAL START-UP CAPITAL":"Indicative startup range"}</span><strong>${total}</strong></div>
-  <div class="growth-heading"><span>02 · MONTHLY OPERATING EXPENSES</span><h3>What it may cost to keep running</h3></div>
-  ${monthly?`<div class="budget-list">${monthly}</div><div class="growth-total"><span>TOTAL MONTHLY EXPENSES</span><strong>${money(p.monthlyExpenses.reduce((sum,row)=>sum+Number(row[1]||0),0))}</strong></div>`:`<p class="muted">Monthly costs are not fixed in this estimate. Enter your actual rent, transport, data, wages, utilities and other recurring costs in the calculator below.</p>`}
+  <div class="growth-heading"><span>01 · START-UP BUDGET</span><h3>Build your opening budget</h3><p>Enter current supplier quotations for each item. Existing sample prices are planning guides only and may not reflect today's market.</p></div>
+  <div class="editable-budget-list" id="startupBudgetRows">${rows}</div>
+  <button type="button" class="btn btn-outline" onclick="addStartupBudgetRow()">+ Add another start-up cost</button>
+  <div class="growth-total"><span>YOUR ESTIMATED START-UP CAPITAL</span><strong id="startupBudgetTotal">${exact?money(p.startupBudget.reduce((sum,row)=>sum+Number(row[1]||0),0)):"KSh 0"}</strong></div>
+  <div class="growth-heading"><span>02 · MONTHLY OPERATING EXPENSES</span><h3>Plan your monthly running costs</h3><p>Adjust the categories and amounts to match your business and location.</p></div>
+  <div class="editable-expense-list" id="monthlyExpenseRows">${expenses}</div>
+  <button type="button" class="btn btn-outline" onclick="addMonthlyExpenseRow()">+ Add monthly expense</button>
+  <div class="growth-total"><span>TOTAL MONTHLY EXPENSES</span><strong id="monthlyExpenseTotal">${money(expenseSource.reduce((sum,row)=>sum+Number(row[1]||0),0))}</strong></div>
   <div class="growth-heading"><span>03 · STOCK, SALES & PROFIT ASSUMPTION</span><h3>Estimate your monthly business performance</h3><p>Use your own expected quantities and supplier quotations. This is a planning calculator, not a guaranteed income forecast.</p></div>
   <div class="profit-inputs">
    <label>Units / customers / jobs per month<input id="gpUnits" type="number" min="0" value="${a.units??""}" placeholder="e.g. 120"></label>
    <label>Average selling price per unit (KSh)<input id="gpPrice" type="number" min="0" value="${a.price??""}" placeholder="e.g. 600"></label>
    <label>Direct cost per unit (KSh)<input id="gpCost" type="number" min="0" value="${a.cost??""}" placeholder="e.g. 375"></label>
-   <label>Other monthly operating expenses (KSh)<input id="gpExpenses" type="number" min="0" value="${a.expenses??""}" placeholder="e.g. 8000"></label>
   </div>
   <button class="btn btn-dark" style="margin-top:12px" onclick="calculateGrowthProfit()">Calculate monthly estimate</button>
-  <div id="growthProfitResult" class="growth-profit-result">Enter your estimates and calculate to see projected sales, direct costs, gross margin and estimated balance.</div>
+  <div id="growthProfitResult" class="growth-profit-result">Enter your monthly quantity, selling price and direct cost to estimate sales and balance after the monthly expenses above.</div>
   <div class="growth-heading"><span>04 · SUCCESS TIPS</span><h3>Practical steps to improve your chances</h3></div>
   <ul class="growth-tips"><li>Inspect stock and equipment before paying.</li><li>Compare at least two suppliers and confirm transport or delivery charges.</li><li>Keep daily records of sales, expenses, stock and cash.</li><li>Start with manageable quantities and restock fast-moving products.</li><li>Check county permits and any industry-specific rules before opening.</li></ul>
  </section>`;
 }
+function formatKsh(n){return "KSh "+Math.round(Number(n)||0).toLocaleString("en-KE");}
+function updateStartupTotal(){
+ const total=[...document.querySelectorAll("[data-budget-amount]")].reduce((sum,input)=>sum+Math.max(0,Number(input.value)||0),0);
+ const el=document.getElementById("startupBudgetTotal");if(el)el.textContent=formatKsh(total);
+}
+function addStartupBudgetRow(){
+ const host=document.getElementById("startupBudgetRows");if(!host)return;
+ const row=document.createElement("div");row.className="editable-budget-row";row.setAttribute("data-budget-row","");
+ row.innerHTML='<label><input aria-label="Start-up item name" class="budget-item-name" placeholder="New cost item"></label><input aria-label="Estimated cost" type="number" min="0" step="1" data-budget-amount placeholder="Enter KSh amount" oninput="updateStartupTotal()"><button type="button" class="mini-remove" onclick="this.closest(\'[data-budget-row]\').remove();updateStartupTotal()" aria-label="Remove item">×</button>';
+ host.appendChild(row);row.querySelector("input").focus();
+}
+function updateMonthlyExpenseTotal(){
+ const total=[...document.querySelectorAll("[data-expense-amount]")].reduce((sum,input)=>sum+Math.max(0,Number(input.value)||0),0);
+ const el=document.getElementById("monthlyExpenseTotal");if(el)el.textContent=formatKsh(total);
+}
+function addMonthlyExpenseRow(){
+ const host=document.getElementById("monthlyExpenseRows");if(!host)return;
+ const row=document.createElement("div");row.className="editable-expense-row";row.setAttribute("data-expense-row","");
+ row.innerHTML='<input aria-label="Monthly expense name" placeholder="Expense name"><input aria-label="Monthly expense amount" type="number" min="0" step="1" data-expense-amount placeholder="KSh" oninput="updateMonthlyExpenseTotal()"><button type="button" class="mini-remove" onclick="this.closest(\'[data-expense-row]\').remove();updateMonthlyExpenseTotal()" aria-label="Remove expense">×</button>';
+ host.appendChild(row);row.querySelector("input").focus();
+}
+
 function calculateGrowthProfit(){
  const val=id=>Math.max(0,Number(document.getElementById(id)?.value)||0);
- const units=val("gpUnits"),price=val("gpPrice"),cost=val("gpCost"),expenses=val("gpExpenses");
- const sales=units*price,direct=units*cost,gross=sales-direct,balance=gross-expenses;
- const money=n=>"KSh "+Math.round(n).toLocaleString("en-KE");
- const target=document.getElementById("growthProfitResult");
- if(!target)return;
+ const units=val("gpUnits"),price=val("gpPrice"),cost=val("gpCost");
+ const sales=units*price,direct=units*cost,gross=sales-direct;
+ const expenses=[...document.querySelectorAll("[data-expense-amount]")].reduce((sum,input)=>sum+Math.max(0,Number(input.value)||0),0);
+ const balance=gross-expenses;
+ const target=document.getElementById("growthProfitResult");if(!target)return;
  if(!units||!price){target.innerHTML="Enter a monthly quantity and average selling price to calculate sales.";return;}
- target.innerHTML=`<div class="profit-grid"><div><small>Projected monthly sales</small><strong>${money(sales)}</strong></div><div><small>Direct stock / service costs</small><strong>${money(direct)}</strong></div><div><small>Gross margin</small><strong>${money(gross)}</strong></div><div><small>Other monthly expenses</small><strong>${money(expenses)}</strong></div></div><div class="growth-total"><span>ESTIMATED MONTHLY BALANCE</span><strong>${money(balance)}</strong></div><p class="muted">This estimate excludes any costs you have not entered, including tax, loan repayments, owner withdrawals, depreciation and unexpected losses.</p>`;
+ target.innerHTML=`<div class="profit-grid"><div><small>Projected monthly sales</small><strong>${formatKsh(sales)}</strong></div><div><small>Direct stock / service costs</small><strong>${formatKsh(direct)}</strong></div><div><small>Gross margin</small><strong>${formatKsh(gross)}</strong></div><div><small>Monthly operating expenses</small><strong>${formatKsh(expenses)}</strong></div></div><div class="growth-total"><span>ESTIMATED MONTHLY BALANCE</span><strong>${formatKsh(balance)}</strong></div><p class="muted">This is a planning estimate, not guaranteed profit. It excludes any costs not entered, such as taxes, loan repayments, owner withdrawals, depreciation and unexpected losses.</p>`;
 }
 
 function renderResult(name,county,p,check){
